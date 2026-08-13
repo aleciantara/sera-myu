@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Team {
+  ANZA
+  FUMINA
+}
+
+enum SeatZone {
+  S
+  A
+  B
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+enum ShowSpecial {
+  NONE
+  OPENING_NIGHT
+  SENSHUURAKU
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  orders   Order[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Show {
+  id        String       @id @default(cuid())
+  team      Team
+  date      DateTime
+  time      String
+  stageName String
+  special   ShowSpecial  @default(NONE)
+  createdAt DateTime     @default(now())
+
+  seats Seat[]
+}
+
+model Seat {
+  id       String   @id @default(cuid())
+  showId   String
+  row      String
+  number   Int
+  zone     SeatZone
+  price    Int
+  isTaken  Boolean  @default(false)
+
+  show         Show          @relation(fields: [showId], references: [id], onDelete: Cascade)
+  orderTickets OrderTicket[]
+
+  @@unique([showId, row, number])
+}
+
+model MerchProduct {
+  id          String   @id @default(cuid())
+  team        Team
+  name        String
+  slug        String   @unique
+  type        String
+  price       Int
+  description String?
+  imageUrl    String?
+  stock       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String?
+  email           String
+  team            Team
+  status          OrderStatus @default(PENDING)
+  stripeSessionId String?
+  subtotal        Int
+  total           Int
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  user    User?         @relation(fields: [userId], references: [id])
+  tickets OrderTicket[]
+  items   OrderItem[]
+}
+
+model OrderTicket {
+  id      String @id @default(cuid())
+  orderId String
+  seatId  String
+  price   Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seat  Seat  @relation(fields: [seatId], references: [id])
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Int
+
+  order   Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product MerchProduct @relation(fields: [productId], references: [id])
+}
+
+model Song {
+  id            String @id @default(cuid())
+  team          Team
+  title         String
+  characterTag  String?
+  lyricsJp      String @db.Text
+  lyricsRomaji  String @db.Text
+  lyricsEn      String @db.Text
+  sortOrder     Int    @default(0)
+}
+
+model GalleryImage {
+  id          String   @id @default(cuid())
+  team        Team
+  title       String
+  category    String
+  castMember  String?
+  character   String?
+  imageUrl    String
+  createdAt   DateTime @default(now())
+}
